@@ -72,6 +72,7 @@ static const Caption home_captions[] = {
 static const Event home_events[] = {
     { S(0),    EV_DIR,   DIR_NONE,    0,   0 },
     { S(0),    EV_BGM,   SONG_STAGE6, 0,   0 },
+    { S(0),    EV_VOICE, VOICE_RUN,   0,   0 },   /* 走行音(「ガタンゴトン」。内蔵 PCM)。敵が来る(EV_DIR)まで鳴らす */
     { AT(3, EV_FX),      SE_BOING,    3,   0 },   /* トランポリン(4m)で跳ねる「ボヨーン」 */
     { S(1),    EV_TEXT,  T_SEE,       0,   0 },
     /* ---- 周回 A(52〜164m。敵が残っていれば何周でも) ---- */
@@ -135,6 +136,7 @@ static const Event home_events[] = {
     /* ---- 周回を抜けた: 村の門の前まで走ってゆっくり止まる ---- */
     { AT(518, EV_DIR), DIR_NONE, 0, 0 },
     { AT(518, EV_SPEED), 16, 0, 0 },
+    { AT(549, EV_VOICE), VOICE_RAIL, 0, 0 },   /* 面の終わりの走行音 */
     { AT(561, EV_TEXT), T_HOME, 0, 0 },
     { AT(561, EV_SPEED), 2, 0, 0 },
     { AT(565, EV_END), 0, 0, 0 },

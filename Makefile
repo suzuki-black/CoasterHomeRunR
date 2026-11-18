@@ -267,6 +267,11 @@ machine:
 	cp $(TOOLS)/openmsx/TH_turboR_dev.xml $(HOME)/.openMSX/share/machines/
 
 OPENMSX_ROM = $(OPENMSX) -machine $(MACHINE) -carta $(abspath $(ROM)) -romtype ASCII8
+# 自動で走らせる起動(テスト・計測)は、作者の設定ファイル(~/.openMSX/share/settings.xml)のコピーを $(RUNDIR) に作って -setting で渡す。
+# openMSX は終了時に設定を書き戻すので、本体のまま起動すると、作者の openMSX の設定(samples など)が書き換わることがある
+# (2026-11-15、samples が 2294 に戻っていた)。作者が遊ぶための run だけは本体の設定で起動する
+OPENMSX_SETTINGS = $(HOME)/.openMSX/share/settings.xml
+OPENMSX_AUTO = $(OPENMSX) -setting $(abspath $(RUNDIR))/settings.xml -machine $(MACHINE) -carta $(abspath $(ROM)) -romtype ASCII8
 
 run: $(ROM)
 	$(OPENMSX_ROM)
@@ -274,53 +279,59 @@ run: $(ROM)
 # ヘッドレスの判定。結果は $(RUNDIR)/result.txt、スクリーンショットは $(RUNDIR)/*.png
 test: $(ROM)
 	@mkdir -p $(RUNDIR)
+	cp $(OPENMSX_SETTINGS) $(RUNDIR)/settings.xml
 	cp $(TOOLS)/test_game.tcl $(RUNDIR)/
 	TH_NOI=$(abspath $(BUILD)/engine.noi) TH_OUT=$(abspath $(RUNDIR)) \
-	  timeout $(TIMEOUT) $(OPENMSX_ROM) -script $(abspath $(RUNDIR))/test_game.tcl >/dev/null 2>&1 || true
+	  timeout $(TIMEOUT) $(OPENMSX_AUTO) -script $(abspath $(RUNDIR))/test_game.tcl >/dev/null 2>&1 || true
 	@cat $(RUNDIR)/result.txt
 
 # 自動で遊んでタイトル〜オープニング〜ボス〜エンディングの流れを確かめる(tools/test_flow.tcl)。GOD=1 でライフを減らさない
 flow: $(ROM)
 	@mkdir -p $(RUNDIR)
+	cp $(OPENMSX_SETTINGS) $(RUNDIR)/settings.xml
 	cp $(TOOLS)/test_flow.tcl $(RUNDIR)/
 	TH_NOI=$(abspath $(BUILD)/engine.noi) TH_OUT=$(abspath $(RUNDIR)) TH_GOD=$(GOD) \
-	  timeout $(TIMEOUT) $(OPENMSX_ROM) -script $(abspath $(RUNDIR))/test_flow.tcl >/dev/null 2>&1 || true
+	  timeout $(TIMEOUT) $(OPENMSX_AUTO) -script $(abspath $(RUNDIR))/test_flow.tcl >/dev/null 2>&1 || true
 	@cat $(RUNDIR)/flow.txt
 
 # 実行中のコードがどのスロットにあるか(ROM 上で動く処理が無いか)と DRAM モードの確認(tools/slotcheck.tcl)
 slotcheck: $(ROM)
 	@mkdir -p $(RUNDIR)
+	cp $(OPENMSX_SETTINGS) $(RUNDIR)/settings.xml
 	cp $(TOOLS)/slotcheck.tcl $(RUNDIR)/
 	TH_NOI=$(abspath $(BUILD)/engine.noi) TH_OUT=$(abspath $(RUNDIR)) \
-	  timeout $(TIMEOUT) $(OPENMSX_ROM) -script $(abspath $(RUNDIR))/slotcheck.tcl >/dev/null 2>&1 || true
+	  timeout $(TIMEOUT) $(OPENMSX_AUTO) -script $(abspath $(RUNDIR))/slotcheck.tcl >/dev/null 2>&1 || true
 	@cat $(RUNDIR)/slotcheck.txt
 
 # 速度の計測(tools/perf.tcl)。PERF_FN="_env_draw _raster" のように関数を渡すと区間ごとの時間も出す
 perf: $(ROM)
 	@mkdir -p $(RUNDIR)
+	cp $(OPENMSX_SETTINGS) $(RUNDIR)/settings.xml
 	cp $(TOOLS)/perf.tcl $(RUNDIR)/
 	TH_NOI=$(abspath $(BUILD)/engine.noi) TH_OUT=$(abspath $(RUNDIR)) PERF_FN="$(PERF_FN)" \
-	  timeout $(TIMEOUT) $(OPENMSX_ROM) -script $(abspath $(RUNDIR))/perf.tcl >/dev/null 2>&1 || true
+	  timeout $(TIMEOUT) $(OPENMSX_AUTO) -script $(abspath $(RUNDIR))/perf.tcl >/dev/null 2>&1 || true
 	@cat $(RUNDIR)/perf.txt
 
 # PC のサンプリングによる統計プロファイル(tools/pcprof.tcl)。関数・ローカルラベル単位の比率
 pcprof: $(ROM)
 	@mkdir -p $(RUNDIR)
+	cp $(OPENMSX_SETTINGS) $(RUNDIR)/settings.xml
 	$(PYTHON) $(TOOLS)/prof_syms.py $(BUILD) $(BUILD)/prof_syms.txt $(or $(PROF_STAGE),1)
 	cp $(TOOLS)/pcprof.tcl $(RUNDIR)/
 	TH_NOI=$(abspath $(BUILD)/engine.noi) TH_OUT=$(abspath $(RUNDIR)) PROF_SYMS=$(abspath $(BUILD)/prof_syms.txt) \
-	  timeout $(TIMEOUT) $(OPENMSX_ROM) -script $(abspath $(RUNDIR))/pcprof.tcl >/dev/null 2>&1 || true
+	  timeout $(TIMEOUT) $(OPENMSX_AUTO) -script $(abspath $(RUNDIR))/pcprof.tcl >/dev/null 2>&1 || true
 	@head -40 $(RUNDIR)/pcprof.txt
 
 # 重ね塗りの計測(tools/overdraw.tcl)。STAGE=3 のように面を選ぶ
 STAGE ?= 3
 overdraw: $(ROM)
 	@mkdir -p $(RUNDIR)
+	cp $(OPENMSX_SETTINGS) $(RUNDIR)/settings.xml
 	$(PYTHON) $(TOOLS)/prof_syms.py $(BUILD) $(BUILD)/prof_syms.txt $(STAGE)
 	cp $(TOOLS)/overdraw.tcl $(RUNDIR)/
 	TH_NOI=$(abspath $(BUILD)/engine.noi) TH_OUT=$(abspath $(RUNDIR)) PROF_SYMS=$(abspath $(BUILD)/prof_syms.txt) \
 	  PROF_STAGE=$(STAGE) OD_FRAMES="60 900 20" ALT_DRAW=$$(awk '/DEF _alt_draw/ {print $$3}' $(BUILD)/game$(STAGE).noi) \
-	  timeout $(TIMEOUT) $(OPENMSX_ROM) -script $(abspath $(RUNDIR))/overdraw.tcl >/dev/null 2>&1 || true
+	  timeout $(TIMEOUT) $(OPENMSX_AUTO) -script $(abspath $(RUNDIR))/overdraw.tcl >/dev/null 2>&1 || true
 	@head -20 $(RUNDIR)/od.txt
 
 clean:

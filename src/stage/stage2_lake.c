@@ -72,13 +72,15 @@ static const Caption lake_captions[] = {
 static const Event lake_events[] = {
     { S(0),    EV_DIR,   DIR_NONE,    0,   0 },
     { S(0),    EV_BGM,   SONG_STAGE2, 0,   0 },
+    { S(0),    EV_VOICE, VOICE_RUN,   0,   0 },   /* 走行音(「ガタンゴトン」。内蔵 PCM)。敵が来る(EV_DIR)まで鳴らす */
     /* ---- 坑道 → 地底湖 → 筏 → 滝: まずどんなステージかを見せる(敵は出さない)。演出は少し大げさに ---- */
     { AT(18, EV_FX),        SE_JOLT,  3, 0 },     /* 湖が見えて、ガクンと速度を落とす */
     { AT(18, EV_SPEED),     10, 0, 0 },           /* 2.5m/秒で湖を見せる */
     { AT(20, EV_TEXT),      T_LAKE, 0, 0 },
     { AT(24, EV_SPEED),     0, 0, 0 },
     { AT(28, EV_FX),        SE_FALL,  0, 0 },     /* レールが途切れ、10m 下の湖へ落ちる(「バキッ」から「ヒューッ」) */
-    { AT(36, EV_FX),        SE_LAND,  6, 0 },     /* 筏に着地する衝撃 */
+    { AT(36, EV_FX),        SE_LAND,  6, 0 },     /* 筏に着地する衝撃(sound.c はここで走行音を鳴らすが、すぐ下で水の音に差し替える) */
+    { AT(36, EV_VOICE),     VOICE_WATER, 0, 0 },  /* 湖の上は、水をかき分ける「ザザザ」。敵が来る(EV_DIR)まで */
     { AT(36, EV_TEXT),      T_RAFT, 0, 0 },       /* 着地してから「ON A RAFT?!」 */
     /* ---- 周回 A(76〜188m。敵が残っていれば何周でも): 前からコウモリ人(1 面から追ってきた群れ)、岩棚の弓兵と木箱の救急箱 ---- */
     { AT(54, EV_DIR), DIR_FRONT, 0, 0 },
@@ -158,6 +160,7 @@ static const Event lake_events[] = {
     { AT(534, EV_DIR), DIR_NONE, 0, 0 },
     { AT(534, EV_SPEED), 22, 0, 0 },
     { AT(564, EV_TEXT), T_LAND, 0, 0 },
+    { AT(580, EV_VOICE), VOICE_RAIL, 0, 0 },   /* 面の終わりの走行音 */
     { AT(584, EV_TEXT), T_EXIT, 0, 0 },
     { AT(594, EV_END), 0, 0, 0 },
 };

@@ -9,6 +9,7 @@
  * R#7 の bit7=1(ポート B 出力)・bit6=0(ポート A 入力)はジョイスティックのために常に保つ。
  */
 #include "sound.h"
+#include "pcm.h"
 
 static const u8 se_heal[] = {
     0x60, 0, 12, 0xFF,  0x60, 0, 12, 0xFF,  0x48, 0, 12, 0xFF,  0x48, 0, 12, 0xFF,
@@ -167,6 +168,7 @@ static const u8 kk_vol[5] = { 15, 14, 12, 10, 7 };
 
 void sndm_play(u8 song)
 {
+    if (song == SONG_CLEAR) pcm_stop();   /* クリアの集計の板が出たら、面の終わりの走行音(内蔵 PCM)を止める(2026-11-17 ユーザーの指摘) */
     fm_play(song);
     pa_p = g_psg_top;
     pa_loop = 0;

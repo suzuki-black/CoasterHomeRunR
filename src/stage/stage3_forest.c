@@ -92,6 +92,7 @@ static const Event forest_events[] = {
     /* ---- 森へ。空き地までは景色を見せる ---- */
     { S(0),    EV_DIR,   DIR_NONE,    0,   0 },
     { S(0),    EV_BGM,   SONG_STAGE3, 0,   0 },
+    { S(0),    EV_VOICE, VOICE_RUN,   0,   0 },   /* 走行音(「ガタンゴトン」。内蔵 PCM)。敵が来る(EV_DIR)まで鳴らす */
     { AT(4, EV_TEXT),    T_FOREST,    0,   0 },
     /* ---- 周回 A(60〜172m。敵が残っていれば何周でも): 前からキリン人(槍のリーチが長い)と魔法使い ---- */
     { AT(38, EV_DIR),    DIR_FRONT,   0,   0 },
@@ -152,6 +153,7 @@ static const Event forest_events[] = {
     { AT(378, EV_DIR),               DIR_FRONT, 0, 0 },
     { AT(378, EV_SPAWN),             ET_E03, 22, 0 },       /* 空き地にキリン人(周回 B を抜けてから約 10 秒で敵が来るように) */
     /* ---- 左: 救急箱が多い(敵は少なめ) / 右: 敵ばかり(404〜532m) ---- */
+    { AT(404, EV_VOICE),                VOICE_RAIL, 0, 0 },       /* 分岐に入ったら走行音 */
     { AT(406, EV_TEXT | EV_ONLY_L),  T_LROAD, 0, 0 },
     { AT(406, EV_TEXT | EV_ONLY_R),  T_RROAD, 0, 0 },
     { AT(408, EV_SPAWN | EV_ONLY_R), ET_E03, 22, 10 },
@@ -202,6 +204,7 @@ static const Event forest_events[] = {
     /* ---- 周回を抜けた: クリア。祠と鳥居をくぐって森の出口へ ---- */
     { AT(670, EV_DIR), DIR_NONE, 0, 0 },
     { AT(670, EV_SPEED), 20, 0, 0 },
+    { AT(700, EV_VOICE), VOICE_RAIL, 0, 0 },   /* 面の終わりの走行音 */
     { AT(714, EV_END), 0, 0, 0 },
 };
 

@@ -29,6 +29,7 @@ STEP	= 504			; 1 サンプルの行数(9.7)= 3.9375 行
 PERIOD	= 64			; 1 サンプルのカウント(システムタイマ 3.911µs × 64 = 250µs)
 FIRSTLINE = 3			; フレームの最初のサンプルの行
 TICKLINE = 234			; 合図の行(割込みが来る最後の行)
+PCM_LOOPS = 13			; くり返しの印(0, 0)に来たら頭へ戻る回数(OP のガヤ・走行音。どちらも約 0.7 秒 × 13 = 約 9 秒)
 LATE	= 24			; これ以上(カウント、約 1.5 行)遅れて入ったら張り直す(40 では、2 行ほど遅れたまま次の行を張り、張り終える前に過ぎることがあった)
 
 	.area	_DATA
@@ -48,6 +49,9 @@ pcm_kind::	.ds	1	; 0 = サンプルの行を張った / 1 = 合図の行を張�
 pcm_first::	.ds	1	; 1 = 鳴らし始めの最初のサンプル(予定の時刻と行の基準をそこで取る。以降のフレームは合図で出す)
 pcm_t0::	.ds	2	; 合図の時刻
 pcm_end::	.ds	1	; 1 = 出し終わった(次の合図でふだんに戻る)
+pcm_loopn::	.ds	1	; くり返した回数(PCM_LOOPS で 0 に戻して終わる)
+pcm_silp::	.ds	2	; 無音の印(0, N)の番地(その無音を出している間。0 = 出していない)
+pcm_sil::	.ds	1	; その無音の残りのサンプル数
 
 	.area	_CODE
 
@@ -67,10 +71,7 @@ _pcm_fire::
 	ei
 	ret
 1$:
-	ld	(pcm_ptr), hl
-	ld	(pcm_left), de
-	xor	a, a
-	ld	(pcm_end), a
+	call	pcm_reload		; 鳴っている: 頭から差し替える(くり返しの回数も数え直す)
 	ei
 	ret
 
@@ -121,12 +122,8 @@ _pcm_stop::
 _pcm_begin::
 	xor	a, a
 	ld	(_pcm_req), a
-	ld	(pcm_end), a
 	ld	(pcm_kind), a
-	ld	hl, (pcm_rptr)
-	ld	(pcm_ptr), hl
-	ld	hl, (pcm_rlen)
-	ld	(pcm_left), hl
+	call	pcm_reload
 	ld	a, #1
 	ld	(_pcm_mode), a
 	ld	(pcm_first), a
@@ -342,6 +339,8 @@ _pcm_isr::
 	out	(0xFE), a
 	ld	hl, (pcm_ptr)
 	ld	a, (hl)
+	or	a, a
+	call	z, pcm_loop		; 0 = 印(くり返し・無音。サンプルは 1〜255)
 	out	(0xA4), a
 	inc	hl
 	ld	(pcm_ptr), hl
@@ -427,4 +426,83 @@ pcm_ret:
 	pop	bc
 	pop	af
 	ei
+	ret
+
+; 頼まれた声を頭から出すように、出す所・残り・くり返しの回数・無音の印を戻す(pcm_begin と、鳴っている間の pcm_fire の差し替え。
+;   差し替えで回数を戻していなかったので、ガヤの途中で走行音に替えると、ガヤの残りの回数しかくり返さなかった)。A・HL を壊す
+pcm_reload:
+	xor	a, a
+	ld	(pcm_end), a
+	ld	(pcm_loopn), a
+	ld	h, a
+	ld	l, a
+	ld	(pcm_silp), hl
+	ld	hl, (pcm_rptr)
+	ld	(pcm_ptr), hl
+	ld	hl, (pcm_rlen)
+	ld	(pcm_left), hl
+	ret
+
+; 印(サンプル 0)に来た(声のセグメントのまま。HL = 印の番地)。印は 2 バイト:
+;   0, 0 = くり返しの印。PCM_LOOPS 回(表のサンプル数の bit15 が立っていれば 255 回)までは HL を頭へ戻して A = 頭のサンプル、残りの数も戻す。
+;          回数を終えたら、回数を 0 に戻し、A = 0x80(無音)で残りを 1 にして、このサンプルで出し終わる
+;   0, N = 無音を N サンプル(1〜255)。そのあいだ HL を印に留めて A = 0x80 を出し、出し終えたら N の次へ進む
+;          (走行音の打撃の間を、データを置かずに空ける。声の残りのサンプル数には無音の分も数える)
+;   DE は壊す(呼ぶ側は使っていない)
+pcm_loop:
+	inc	hl
+	ld	a, (hl)
+	or	a, a
+	jr	z, pcm_rep
+	dec	hl			; HL = 印
+	ld	de, (pcm_silp)
+	push	hl
+	sbc	hl, de			; (キャリーは or で落ちている)
+	pop	hl
+	jr	z, 1$
+	ld	(pcm_silp), hl		; この印の無音を始める: 残り = N
+	inc	hl
+	ld	a, (hl)
+	dec	hl
+	jr	2$
+1$:
+	ld	a, (pcm_sil)
+2$:
+	dec	a
+	ld	(pcm_sil), a
+	jr	z, 3$
+	dec	hl			; まだ残っている: 呼ぶ側の inc hl で印に戻る
+	ld	a, #0x80
+	ret
+3$:
+	inc	hl			; 出し終えた: 呼ぶ側の inc hl で N の次へ
+	ld	d, a
+	ld	e, a
+	ld	(pcm_silp), de		; 次の周回で同じ印に来たら、また頭から数える
+	ld	a, #0x80
+	ret
+pcm_rep:
+	ld	a, (pcm_rlen + 1)	; 表のサンプル数の bit15 = 長くくり返す声(255 回。敵が来たら game.c の EV_DIR が止める)
+	rlca
+	ld	a, #PCM_LOOPS
+	jr	nc, 2$
+	ld	a, #255
+2$:
+	ld	e, a
+	ld	a, (pcm_loopn)
+	inc	a
+	cp	a, e
+	jr	nc, 1$
+	ld	(pcm_loopn), a
+	ld	hl, (pcm_rlen)
+	ld	(pcm_left), hl
+	ld	hl, (pcm_rptr)
+	ld	a, (hl)
+	ret
+1$:
+	xor	a, a
+	ld	(pcm_loopn), a
+	ld	hl, #1
+	ld	(pcm_left), hl
+	ld	a, #0x80
 	ret

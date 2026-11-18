@@ -6,6 +6,7 @@
  * PSG は割り込み側だけが書く。本体は se_play で予約するだけ。
  */
 #include "sound.h"
+#include "pcm.h"
 
 /* 優先度(大きいほど強い)。ロックは射撃と同じ。ボスの撃破は一番強い(ほかの音に消されない)。音のモジュールも見る */
 const u8 g_se_pri[SE_COUNT] = { 0, 1, 2, 2, 3, 4, 5, 6, 2, 1, 7, 5, 5, 5, 5 };
@@ -27,6 +28,8 @@ void sound_init(void)
 void se_play(u8 id)
 {
     u8 pend = g_se_req;
+    if (id == SE_FALL) pcm_stop();       /* レールを飛び出したら、走行音(内蔵 PCM でくり返している)を止める(1 面の OP・2 面の湖) */
+    if (id == SE_LAND) pcm_say(VOICE_RUN);   /* 着地したら、敵が来るまで走行音(1 面の始め。2 面の筏は台本がすぐ水の音に差し替える) */
     if (pend && g_se_pri[pend] > g_se_pri[id]) return;
     g_se_req = id;
 }

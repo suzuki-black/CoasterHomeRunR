@@ -102,15 +102,16 @@ static const Caption cave_captions[] = {
 static const Event cave_events[] = {
     /* ---- オープニング: 遊園地の中でコースターに乗って、宝を取り返したところから(操作できない。A で飛ばせる) ---- */
     { S(0),    EV_CTRL,  0,           0,   0 },
-    { S(0),    EV_DIR,   DIR_NONE,    0,   0 },
-    { S(0),    EV_GO,    0,           0,   0 },
     { S(0),    EV_BGM,   SONG_OPENING, 0,  0 },
+    { S(0),    EV_VOICE, VOICE_CROWD, 0,   0 },    /* 遊園地のガヤ(内蔵 PCM。約 7 秒くり返す。曲は鳴らしたまま) */
     { S(0.3),  EV_TEXT,  T_GOTBACK,   0,   0 },
     { AT(22, EV_TEXT),   T_GATE,      0,   0 },
+    /* (向きの警告は game.c の初期化で消し、走り出すのも初期化で済ませるので、頭の EV_DIR・EV_GO は省いた) */
     { AT(33, EV_TEXT),   T_HANG,      0,   0 },
+    { AT(35, EV_VOICE),  VOICE_RAIL,  0,   0 },    /* 巻き上げの走行音(「ガタンゴトン」。内蔵 PCM。gen_voice.sh の rail)。ガヤ(約 30m で終わる)の後に */
     { AT(52, EV_TEXT),   T_JUMP,      0,   0 },
     { AT(56, EV_FX),     SE_FALL,     4,   0 },     /* レールを壊して飛び出す(「バキッ」から落ちていく「ヒューッ」) */
-    { AT(79, EV_FX),     SE_LAND,     8,   0 },     /* 着地(「ドシャーン」) */
+    { AT(79, EV_FX),     SE_LAND,     8,   0 },     /* 着地(「ドシャーン」)。走行音もここから、敵が来るまで(sound.c) */
     { AT(79, EV_TEXT),   T_OUT,       0,   0 },
     /* ---- 獣人が気づいて後ろから追ってくる。ここから操作できる(オープニングを飛ばすとここへ) ---- */
     { AT(86, EV_TEXT),                  T_GRRR, 0, 0 },
@@ -168,11 +169,11 @@ static const Event cave_events[] = {
     { AT(306, EV_DIR),                  DIR_FRONT, 0, 0 },
     { AT(306, EV_SPAWN),                ET_E01, 22, 0 },       /* 屋台の道に猿人(周回 A を抜けてから約 10 秒で敵が来るように) */
     /* ---- 左: 救急箱が多い(敵は少なめ) / 右: 敵ばかり(332〜460m) ---- */
+    { AT(332, EV_VOICE),                   VOICE_RAIL, 0, 0 },       /* 分岐に入ったら走行音 */
     { AT(334, EV_TEXT | EV_ONLY_L),     T_LROAD, 0, 0 },
     { AT(334, EV_TEXT | EV_ONLY_R),     T_RROAD, 0, 0 },
-    { AT(336, EV_SPAWN | EV_ONLY_R),    ET_E01, 22, 10 },
+    { AT(336, EV_SPAWN),                ET_E01, 22, 10 },      /* 左右どちらにも出る猿人(左右で同じなので 1 行にまとめた。走行音の行の場所を空けるため) */
     { AT(336, EV_SPAWN | EV_ONLY_R),    ET_E01, 24, -10 },
-    { AT(336, EV_SPAWN | EV_ONLY_L),    ET_E01, 22, 10 },
     { AT(340, EV_SPAWN | EV_ONLY_L),    ET_MEDKIT, 18, 10 },
     { AT(344, EV_SPAWN | EV_ONLY_L),    ET_E01, 22, -10 },
     { AT(350, EV_SPAWN | EV_ONLY_R),    ET_E01, 22, -10 },
@@ -229,6 +230,7 @@ static const Event cave_events[] = {
     /* ---- 周回を抜けた: お城と花火を見ながら坑道の入口へ(ステージ 2) ---- */
     { AT(614, EV_DIR),                  DIR_NONE, 0, 0 },
     { AT(614, EV_SPEED),                24, 0, 0 },
+    { AT(670, EV_VOICE),                   VOICE_RAIL, 0, 0 },     /* 面の終わりの走行音 */
     { AT(686, EV_END),                  0, 0, 0 },
 };
 

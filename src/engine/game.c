@@ -816,7 +816,7 @@ static void script_update(void)
 #ifndef SHOT_NO_FOES
         case EV_SPAWN: spawn(ev->a, ev->b, ev->c); break;
 #endif
-        case EV_DIR:   attack_dir = ev->a; break;
+        case EV_DIR:   attack_dir = ev->a; pcm_stop(); break;   /* 敵が来る: 走行音(VOICE_RUN)を止める */
         case EV_GO:    hold = ev->a; break;
         case EV_BOSS:
             /* ボスを出したら、倒すまで次の命令へ進まない(同じフレームで続きの「クリア」などを実行しない)。
@@ -872,6 +872,7 @@ static void player_update(void)
         if ((edge & IN_A) && stage->skip_tick && sc_tick < stage->skip_tick) {
             sc_tick = stage->skip_tick - 2;
             if (cam_s < M(stage->skip_m)) cam_s = M(stage->skip_m);   /* 位置で進む演出も飛ばす */
+            pcm_stop();                  /* OP のガヤ(くり返している声)も止める */
         }
         if (turning) {
             look += 0x1000;
@@ -1370,11 +1371,9 @@ u8 game_run(const Stage *st, u8 first)
     n_hits = 0;
     as_bx = 0xFF;
     stage = st;
-    cam_s = M(st->start_m); cam_sub = 0; cam_v = 0; hold = 1;
-    if (!st->skip_tick) {                /* 演出の無いステージは走っている状態から始まる */
-        hold = 0;
+    cam_s = M(st->start_m); cam_sub = 0; cam_v = 0; hold = 0;   /* 演出のあるステージ(1 面)は止まった所から走り出す */
+    if (!st->skip_tick)                  /* 演出の無いステージは走っている状態から始まる */
         cam_v = (u16)rail_spd[st->start_m >> 1] * 137;
-    }
     facing = st->start_back; look = facing ? 0x8000 : 0; turning = 0;
     ctrl = 1; spd_over = 0; cap_id = 0; cap_time = 0; warn_prev = 0; warn_time = 0; pitch_cur = 0;
     aim_x = 128; aim_y = 92; aim_hold = 0;

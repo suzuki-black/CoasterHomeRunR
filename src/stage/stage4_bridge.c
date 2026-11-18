@@ -73,6 +73,7 @@ static const Caption bridge_captions[] = {
 static const Event bridge_events[] = {
     { S(0),    EV_DIR,   DIR_NONE,    0,   0 },
     { S(0),    EV_BGM,   SONG_STAGE4, 0,   0 },
+    { S(0),    EV_VOICE, VOICE_RUN,   0,   0 },   /* 走行音(「ガタンゴトン」。内蔵 PCM)。敵が来る(EV_DIR)まで鳴らす */
     { AT(13, EV_TEXT),   T_SEA,       0,   0 },   /* トンネルを出たら */
     /* ---- 周回 A(36〜100m。敵が残っていれば何周でも): 前の海から半魚人が跳び上がってくる ---- */
     { AT(30, EV_DIR),    DIR_FRONT,   0,   0 },
@@ -153,6 +154,7 @@ static const Event bridge_events[] = {
     { AT(370, EV_DIR), DIR_NONE, 0, 0 },
     { AT(370, EV_SPEED), 18, 0, 0 },
     { AT(374, EV_TEXT), T_LAND, 0, 0 },
+    { AT(398, EV_VOICE), VOICE_RAIL, 0, 0 },   /* 面の終わりの走行音 */
     { AT(410, EV_END), 0, 0, 0 },
 };
 

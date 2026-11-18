@@ -171,11 +171,11 @@ def main(boot_ihx, eng_ihx, eng_noi, out_path, *game_args):
     rom[SND_BANK * BANK:(SND_BANK + 2) * BANK] = bytes(sndimg)
     mods.append(f'snd={snd_hi - MOD_BASE + 1}B/{SONG_BASE - MOD_BASE}+songs={len(songs)}B/{MOD_END - SONG_BASE}')
     voice = open(voice_bin, 'rb').read()
-    if len(voice) > MOD_BSS - MOD_BASE:
-        sys.exit(f'mkrom: 声のモジュールが {len(voice)} B で、{MOD_BSS - MOD_BASE} B を超えた')
-    rom[VOICE_BANK * BANK:VOICE_BANK * BANK + len(voice)] = voice
-    rom[VOICE_BANK * BANK + MOD_BSS - MOD_BASE:(VOICE_BANK + 2) * BANK] = bytes(MOD_END - MOD_BSS)   # 変数の所は 0(ほかのモジュールと同じ)
-    mods.append(f'voice={len(voice)}B')
+    # 声のモジュールはデータだけで変数が無いので、16KB 全部を使う(末尾は OP のガヤ。tools/gen_voice.sh)
+    if len(voice) > MOD_END - MOD_BASE:
+        sys.exit(f'mkrom: 声のモジュールが {len(voice)} B で、{MOD_END - MOD_BASE} B を超えた')
+    rom[VOICE_BANK * BANK:(VOICE_BANK + 2) * BANK] = voice + bytes(MOD_END - MOD_BASE - len(voice))
+    mods.append(f'voice={len(voice)}B/{MOD_END - MOD_BASE}')
     title = open(title_bin, 'rb').read()
     if len(title) > 8 * BANK:
         sys.exit(f'mkrom: タイトルの絵が {len(title)} B で、バンク {TITLE_BANK}〜{TITLE_BANK + 7} に収まらない')

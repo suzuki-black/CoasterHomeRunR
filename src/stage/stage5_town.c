@@ -92,6 +92,7 @@ static const Caption town_captions[] = {
 static const Event town_events[] = {
     { S(0),    EV_DIR,   DIR_NONE,    0,   0 },
     { S(0),    EV_BGM,   SONG_STAGE5, 0,   0 },
+    { S(0),    EV_VOICE, VOICE_RUN,   0,   0 },   /* 走行音(「ガタンゴトン」。内蔵 PCM)。敵が来る(EV_DIR)まで鳴らす */
     { AT(2, EV_TEXT),    T_WHY,       0,   0 },
     /* ---- 周回 A(72〜184m。敵が残っていれば何周でも): 前から混成(弓兵は屋根の上) ---- */
     { AT(38, EV_DIR),    DIR_FRONT,   0,   0 },
@@ -158,6 +159,7 @@ static const Event town_events[] = {
     { AT(378, EV_DIR),               DIR_FRONT, 0, 0 },
     { AT(378, EV_SPAWN),             ET_E01, 22, 0 },       /* 広場に猿人(周回 B を抜けてから約 10 秒で敵が来るように) */
     /* ---- 左: 救急箱が多い(敵は少なめ) / 右: 敵ばかり(404〜532m) ---- */
+    { AT(404, EV_VOICE),                VOICE_RAIL, 0, 0 },       /* 分岐に入ったら走行音 */
     { AT(406, EV_TEXT | EV_ONLY_L),  T_LROAD, 0, 0 },
     { AT(406, EV_TEXT | EV_ONLY_R),  T_RROAD, 0, 0 },
     { AT(408, EV_SPAWN | EV_ONLY_R), ET_E01, 22, 10 },
@@ -203,6 +205,7 @@ static const Event town_events[] = {
     /* ---- 周回を抜けた: 町の門をくぐって村へ ---- */
     { AT(670, EV_DIR), DIR_NONE, 0, 0 },
     { AT(670, EV_TEXT), T_NEAR, 0, 0 },
+    { AT(700, EV_VOICE), VOICE_RAIL, 0, 0 },   /* 面の終わりの走行音 */
     { AT(714, EV_END), 0, 0, 0 },
 };
 
