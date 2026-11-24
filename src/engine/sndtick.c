@@ -55,8 +55,11 @@ static const u8 se_land[] = {
 static const u8 se_jolt[] = {           /* ガコン: 短く硬いノイズ */
     0, 0, 14, 4,  0, 0, 11, 6,  0, 0, 7, 8,  0, 0, 3, 10,  0, 0, 0xFF, 0 };
 
+static const u8 se_pause[] = {          /* 一時停止(F1)を受け付けた: 高い「ピコッ」(2026-11-24 ユーザーの希望) */
+    0x40, 0, 13, 0xFF,  0x40, 0, 12, 0xFF,  0x20, 0, 13, 0xFF,  0x20, 0, 11, 0xFF,  0x20, 0, 7, 0xFF,  0, 0, 0xFF, 0 };
+
 static const u8 * const se_tab[SE_COUNT] = {
-    0, se_heal, se_shot, se_hit, se_alarm, se_kill, 0, se_damage, se_lock, se_tally, se_boss,
+    0, se_heal, se_shot, se_hit, se_alarm, se_kill, se_pause, se_damage, se_lock, se_tally, se_boss,
     0, se_land, se_jolt, 0 };
 
 /* FM の効果音(sndfm.s の fm_se_tick。段の形はそこに)。音程は F ナンバー >> 1 とブロック: 周波数 = F × 49716 / 2^(19 - ブロック) */
@@ -192,8 +195,10 @@ void sndm_stop(void)
 void sndm_tick(void)
 {
     u8 req = g_se_req, mix = 0xBF, se_noise = 0, d;
-    fm_bgm_tick();
-    psg_part();
+    if (!g_snd_hold) {                   /* 一時停止の間は曲を進めない(黙らせるのは場面のモジュールの scm_pause) */
+        fm_bgm_tick();
+        psg_part();
+    }
     if (pa_on) mix &= ~0x01;
     if (req) {
         g_se_req = 0;

@@ -157,7 +157,6 @@ u16 loop_update(i8 fs, const Event *next);   /* next = 次に実行する台本�
 extern const Caption g_area_cap;        /* 「AREA CLEAR!」(どの面でも同じなので常駐部に置く) */
 extern u16 sc_tick;               /* スクリプトの時刻 */
 extern u8  route;                 /* 分岐で選ばれている側(0 左 / 1 右) */
-extern u16 g_perf_logic[4];
 
 /* 隠しコンフィグ(menu.c。タイトルでコナミコマンド)。並びは menu.c の項目と同じ */
 typedef struct {

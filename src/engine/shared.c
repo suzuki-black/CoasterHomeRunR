@@ -20,7 +20,7 @@ u8  attack_dir, boss_alive;
 u16 sc_tick;
 u8  route;
 u16 g_score;
-u16 g_perf_logic[4];
+u8  g_snd_hold;                  /* 一時停止の間は曲を進めない(sound.h) */
 
 /* env.c(リングの頂点・投影。geom.s の ring_make が書く) */
 V3  ring_v[ENV_NR + 1][6];

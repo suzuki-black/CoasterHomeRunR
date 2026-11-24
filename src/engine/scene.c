@@ -228,11 +228,47 @@ void scm_gameover(void)
 
 /* 耐久が 0 になったとき、止まった画面に CONTINUE? を重ねる。続けるなら耐久を満タンに、誘導弾を始めの数まで戻し、スコアを 0 にして 1 を返す。
  * 撃ち続けていた指で選ばないように、0.75 秒は入力を受けない */
+/* 一時停止(F1。2026-11-24): 止まった画面に大きく PAUSE を重ね、もう一度 F1 を押すまで待つ(当時の MSX のゲームの F1 にならう)。
+ *   曲は進めずに黙らせ(g_snd_hold。再開したら続きから)、内蔵 PCM の声・走行音はそこで切って戻さない。受付の音(SE_PAUSE)を鳴らす。
+ *   止めている間に進んだ g_tick は戻す(6 面の会話や声の間隔など、g_tick の差で数えているものが進まないように)。
+ *   ゲームのモジュールは空きが無いので、コンティニューの入口(scm_continue_call)を借りる: 耐久が 0 でないときに呼ばれたら一時停止。
+ *   本体のポーズキーは CPU ごと止める仕組みで、ゲームからは見えない */
+__sfr __at 0xA9 kb_row;                  /* PPI ポート B(キーボードの行の読み) */
+__sfr __at 0xAA kb_sel;                  /* PPI ポート C(下位 4 ビット = 読む行) */
+static u8 f1_down(void)
+{
+    kb_sel = (kb_sel & 0xF0) | 6;        /* 行 6: bit5 = F1 */
+    return !(kb_row & 0x20);
+}
+static void scm_pause(void)
+{
+    u8 i;
+    u16 t0 = g_tick;
+    g_snd_hold = 1;
+    pcm_stop();
+    for (i = 0x20; i <= 0x28; i++) fm_write(i, 0);   /* FM の 9 音を離す */
+    fm_write(0x0E, 0x20);                /* リズムを離す(リズムの形のまま) */
+    psg_write(8, 0);                     /* 曲の PSG(ch A・B)を消す。ch C は受付の音 */
+    psg_write(9, 0);
+    se_play(SE_PAUSE);
+    for (i = 0; i < 32; i += 4) g_spr_attr[i] = 209;   /* 照準や空のスプライトを文字に重ねない */
+    g_color = C_BLACK; g_rx = 0; g_ry = 14; g_rw = 64; g_rh = 21;
+    rect_fill();
+    text_center(17, "PAUSE", C_WHITE, 3);
+    present();
+    while (f1_down()) wait_tick();       /* 押した F1 を離すまで */
+    while (!f1_down()) wait_tick();      /* もう一度押すまで */
+    while (f1_down()) wait_tick();       /* 離すまで(ゲームに戻ってすぐまた止まらないように) */
+    g_snd_hold = 0;
+    __critical { g_tick = t0; }
+}
+
 u8 scm_continue(void)
 {
     char s[13];
     u8 i, in, edge, prev = 0xFF;
     u16 t0 = g_tick;
+    if (life) { scm_pause(); return 1; }   /* 耐久が残っていれば一時停止の呼び出し(上) */
     if (!g_cont_left) return 0;
     for (i = 0; i < 10; i++) s[i] = "CONTINUE? "[i];
     if (g_cont_left >= 10) s[i++] = (char)('0' + g_cont_left / 10);

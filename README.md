@@ -138,6 +138,7 @@ and from behind.
 | Fire / confirm | Space | Button A |
 | Turn front / back | M or B | Button B |
 | Fire a homing missile | Hold Space, press M or B | Hold A, press B |
+| Pause / resume | F1 (not during the opening, which A skips). Avoid the turboR's own PAUSE key; F1 is the game's pause | |
 | Hidden settings menu | On the title screen: ↑↑↓↓←→←→ B A (B and A are the B and A keys) — damage per hit, no damage, starting stage, starting durability, one-shot kills, route, easy progression, fps display, transfer method, number of continues (0–99) | |
 
 ### Requirements
@@ -375,6 +376,7 @@ This game is fiction. The beast-men, the places and the events are imaginary.
 | 射撃・決定 | スペース | A ボタン |
 | 前後の切り替え | M または B | B ボタン |
 | 誘導弾を撃つ | スペースを押したまま M または B | A を押したまま B |
+| 一時停止・再開 | F1（A で飛ばせる OP の間は効きません）。本体の PAUSE キーではなく、F1 を使ってください | |
 | 隠しコンフィグ | タイトルで ↑↑↓↓←→←→ B A（B・A はキーボードの B キー・A キー）。被弾で減る耐久・無敵・開始ステージ・始めの耐久・1 発で倒せる・分岐の固定・やさしい進行・fps 表示・転送のしかた・コンティニューの回数（0〜99） | |
 
 ### 動作環境

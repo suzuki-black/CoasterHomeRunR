@@ -142,6 +142,10 @@ static u8  branch_open;          /* 1 = まだ選べる(分岐点の手前) */
  * 敵
  * --------------------------------------------------------------------------- */
 /* 声を鳴らす(誘導弾の Fire! がいちばん上: Fire! が鳴っている間は、ほかの声で切らない)。鳴らしたら 1 */
+__sfr __at 0xA9 kb_row;                  /* PPI ポート B(キーボードの行の読み) */
+__sfr __at 0xAA kb_sel;                  /* PPI ポート C(下位 4 ビット = 読む行) */
+u8 scm_continue_call(void);              /* 常駐部(sys.s)。耐久が残っているときに呼ぶと一時停止(scene.c) */
+
 static u8 say(u8 voice)
 {
     if ((u16)(g_tick - fire_t) < FIRE_T) return 0;
@@ -1394,28 +1398,25 @@ u8 game_run(const Stage *st, u8 first)
     g_scene = 1;
 
     for (;;) {
-        u16 tl;
         if (hitstop) {                   /* ヒットストップ: 処理も描画も止めて、同じ絵のまま 1 フレーム待つ */
             hitstop--;
             wait_tick(); wait_tick();
             continue;
         }
-        timer_reset();
-        tl = timer_read();
         player_update();
-        g_perf_logic[0] = timer_read() - tl;
         trolley_update();
-        g_perf_logic[1] = timer_read() - tl;
         script_update();
-        g_perf_logic[2] = timer_read() - tl;
         for (i = 0; i < MAX_EN; i++) {
             if (en[i].type != ET_NONE) update_enemy(&en[i]);
             }
-        g_perf_logic[3] = timer_read() - tl;
         if (g_dbg_fire) { g_dbg_fire = 0; pcm_say(VOICE_FIRE); }   /* (調べ用)「FIRE」を鳴らす */
         render();
         present();
         if (!life && !continue_ask()) { over = 1; break; }
+        /* 一時停止(F1)。OP の演出の間(A で飛ばせる)は受け付けない。止まっている間の処理は場面のモジュール(scene.c の scm_pause)。
+         * 再開したとき、押したままのボタンで撃たないように入力の前回値を押した扱いにする */
+        kb_sel = (kb_sel & 0xF0) | 6;    /* キーボードの行 6: bit5 = F1 */
+        if (!(kb_row & 0x20) && sc_tick >= st->skip_tick) { scm_continue_call(); in_prev = 0xFF; }
         /* 台本の終わり: 敵(敵弾も)が残っていればいなくなるまで待つ(最大 150 フレーム ≒ 6 秒。放っておかれた敵で止まらないように)。
          * 残った敵がいても強制的にクリアにしていた(2026-10-25 ユーザーの指摘) */
         if (sc_end && !boss_alive && (foe_side() == 0 || ++end_wait >= 150)) break;
