@@ -364,7 +364,7 @@ _pcm_isr::
 	jr	nz, 4$			; 早い(ふつうは切り上げの行の頭なので 0〜16 カウント遅い)
 	ld	de, #-LATE
 	add	hl, de
-	jr	c, 6$			; 遅れて入った
+	jp	c, 6$			; 遅れて入った
 4$:
 	; ---- 次のサンプル: 予定の時刻 + 64、行 + 3.9375
 	ld	hl, (pcm_due)
@@ -375,6 +375,60 @@ _pcm_isr::
 	ld	de, #STEP
 	add	hl, de
 	ld	(pcm_dline), hl
+	; 無音の印(0, N)の途中なら、無音のサンプルは割込みを受けずに飛ばす(出す値は 0x80 のままなので音は同じ)。
+	;   最後の 1 サンプルは残し(印の次へ進むのはふつうの道)、行が 232 を越えるところで止める(続きは次のフレームで)。
+	;   走行音は 1 周の約 8 割が無音で、割込みが 1 フレームに約 14ms かかっていた(2026-11-19 測った)
+;   飛ばせる数(C)を先に数えてから、行・残り・予定の時刻をまとめて進める(1 つずつ書き換えると、それだけで 1 フレーム約 2ms かかった)
+	ld	a, (pcm_silp + 1)	; 無音の印の番地(ページ2 なので上位は 0 でない。0 = 無音を出していない)
+	or	a, a
+	jr	z, 9$
+	ld	a, (pcm_sil)
+	dec	a
+	jr	z, 9$			; 最後の 1 サンプルは残す
+	ld	b, a			; 飛ばせる数の上限
+	ld	c, #0
+	ld	de, #-((TICKLINE - 2) * 128)
+	add	hl, de			; HL = 次の行 - 232 行(負)
+	jr	c, 9$			; 次の行がもう 232 を越えている
+	ld	de, #STEP
+10$:
+	add	hl, de
+	jr	c, 11$			; その次の行が 232 を越える
+	inc	c
+	djnz	10$
+	jr	12$
+11$:
+	ld	de, #-STEP		; 越えた分を戻す
+	add	hl, de
+12$:
+	ld	de, #(TICKLINE - 2) * 128
+	add	hl, de
+	ld	a, c
+	or	a, a
+	jr	z, 9$
+	ld	(pcm_dline), hl
+	ld	hl, #pcm_sil
+	ld	a, (hl)
+	sub	a, c
+	ld	(hl), a
+	ld	hl, (pcm_left)
+	ld	b, #0
+	or	a, a
+	sbc	hl, bc
+	ld	(pcm_left), hl
+	ld	l, c			; 予定の時刻 + C × 64
+	ld	h, b
+	add	hl, hl
+	add	hl, hl
+	add	hl, hl
+	add	hl, hl
+	add	hl, hl
+	add	hl, hl
+	ld	de, (pcm_due)
+	add	hl, de
+	ld	(pcm_due), hl
+9$:
+	ld	hl, (pcm_dline)
 	ld	a, (pcm_end)
 	or	a, a
 	jr	nz, 5$

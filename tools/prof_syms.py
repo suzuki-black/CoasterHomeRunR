@@ -58,14 +58,14 @@ def main(build, out, stage='1'):
             if m:
                 cur = m.group(2)
                 a = int(m.group(1), 16)
-                if lo <= a < hi:
+                if lo <= a < hi or (reg == 'R' and 0x1A00 <= a < 0x4000):   # 常駐部のページ0のコード(エリア _PAGE0。声の割込みなど)
                     syms[reg].setdefault(a, cur)
             elif m2 and cur:
                 a = int(m2.group(1), 16)
-                if lo <= a < hi:
+                if lo <= a < hi or (reg == 'R' and 0x1A00 <= a < 0x4000):
                     syms[reg].setdefault(a, f'{cur}+{m2.group(2)}')
     for a, n in PAGE0:
-        syms['R'][a] = n
+        syms['R'].setdefault(a, n)
     with open(out, 'w') as f:
         for reg in 'REG':
             for a in sorted(syms[reg]):
