@@ -1199,17 +1199,14 @@ static void render(void)
         if (i + 1 >= rail_len / RAIL_STEP) i = rail_len / RAIL_STEP - 2;
         dy = (rail[i + 1].y - rail[i].y) >> 1;   /* 1m あたりの高さ変化(8.8)。点は 2m ごと */
         /* atan(x) ≒ x / (1 + 0.28x²)(急な坂でも破綻しない)。1 フレームで差の 1/4 ずつ追う。
-         * dy だけで決まるので、前のフレームと同じ dy なら計算し直さない(32bit の割り算は R800 でも数千サイクル) */
+         * 16 ビットだけで求める: |dy| を 1023 で止め、x² の項は |dy| / 16 の 2 乗から(32 ビットで求めた値との差は最大 2。
+         * 石段では 2m ごとに dy が変わり、32 ビットの割り算と掛け算が 1 フレーム約 2ms かかっていた。2026-11-25 測った) */
         {
-            static i16 last_dy;
-            static i8 last_tgt;
-            static u8 tgt_ok;                /* モジュールの変数は 0 で始まる(初期値つきは使えない) */
-            if (!tgt_ok || dy != last_dy) {
-                tgt_ok = 1;
-                last_dy = dy;
-                last_tgt = (i8)(((i32)dy * 41) / (256 + (((i32)dy * dy * 72) >> 16)));
-            }
-            tgt = last_tgt;
+            u16 a = dy < 0 ? (u16)-dy : (u16)dy, q;
+            if (a > 1023) a = 1023;
+            q = a >> 4;
+            tgt = (i8)((a * 41) / (256 + ((q * q * 9) >> 5)));
+            if (dy < 0) tgt = -tgt;
         }
         {
             i8 st = (i8)((tgt - pitch_cur) >> 2);

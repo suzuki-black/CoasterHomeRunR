@@ -1,7 +1,7 @@
 # pcprof.tcl — PC のサンプリングによる統計プロファイラ
 #
 #   TH_NOI=build/engine.noi TH_OUT=<出力ディレクトリ> PROF_SYMS=build/prof_syms.txt [PROF_AT="45 75"] [PROF_LEN=2] \
-#     [PROF_FRAMES="600 1000"] [PROF_DT=0.00002] [PROF_STAGE=1] \
+#     [PROF_FRAMES="600 1000"] [PROF_DT=0.00002] [PROF_STAGE=1] [PROF_M="488 528"] [PROF_SHOOT=1] \
 #     openmsx -machine TH_turboR_dev -carta build/TrolleyHomeRun.rom -romtype ASCII8 -script pcprof.tcl
 #
 # タイトルが出たらゲームを始め(無敵、撃たない)、ゲーム開始から PROF_AT 秒(既定 45 と 75)の
@@ -68,7 +68,25 @@ proc sample {} {
     if {[incr ::left -1] > 0} { after time $::dt sample } elseif {[incr ::wins] >= [llength $::at]} { report }
 }
 # フレーム番号で区切る: 場面がゲームになって最初の転送から数える
+#   PROF_M="開始m 終了m" を渡すと、位置(cam_s)がその間にあるフレームだけを測る(撃たないと進めない所は PROF_SHOOT=1 と一緒に)
+set ::mwin [expr {[info exists ::env(PROF_M)] ? $::env(PROF_M) : ""}]
+if {$::mwin ne ""} { set ::frames "0 0" }
+set ::mfr 0
+set ::mt 0
+proc on_xfer_m {} {
+    if {[peek8 [sym _g_scene]] != 1} return
+    set m [expr {[peek16 [sym _cam_s]] / 64.0}]
+    set now [machine_info time]
+    if {$::sampling} { set ::mt [expr {$::mt + $now - $::mlast}]; incr ::mfr }
+    set ::mlast $now
+    if {$m >= [lindex $::mwin 1]} {
+        set ::sampling 0
+        set ::frames "0 $::mfr"; set ::t0 0; set ::t1 $::mt
+        report
+    } elseif {$m >= [lindex $::mwin 0] && !$::sampling} { set ::sampling 1; sample }
+}
 proc on_xfer {} {
+    if {$::mwin ne ""} { on_xfer_m; return }
     if {$::fr == 0 && [peek8 [sym _g_scene]] != 1} return
     incr ::fr
     if {$::fr == [lindex $::frames 0]} { set ::sampling 1; set ::t0 [machine_info time]; sample }
@@ -104,9 +122,32 @@ proc report {} {
 }
 
 proc tap {row mask} { keymatrixdown $row $mask; after time 0.12 [list keymatrixup $row $mask] }
+# PROF_SHOOT=1: 一番手前の敵を狙って撃ち、敵の来る向きへ振り向く(ボスや周回で止まらずに先へ進む)
+proc poke16 {a v} { debug write memory $a [expr {$v & 255}]; debug write memory [expr {$a + 1}] [expr {($v >> 8) & 255}] }
+proc s16 {v} { expr {$v >= 32768 ? $v - 65536 : $v} }
+set ::fire 0
+proc bot {} {
+    set n [peek8 [sym _n_hits]]
+    set best -1; set bz 99999
+    for {set i 0} {$i < $n} {incr i} {
+        set a [expr {[sym _hits] + $i * 7}]
+        set z [s16 [peek16 [expr {$a + 4}]]]
+        if {$z < $bz} { set bz $z; set best $a }
+    }
+    if {$best >= 0} {
+        poke16 [sym _aim_x] [expr {([peek8 $best] + [peek8 [expr {$best + 2}]]) * 2}]
+        poke16 [sym _aim_y] [expr {([peek8 [expr {$best + 1}]] + [peek8 [expr {$best + 3}]]) * 2}]
+        if {!$::fire} { keymatrixdown 8 0x01; set ::fire 1 }
+    } elseif {$::fire} { keymatrixup 8 0x01; set ::fire 0 }
+    set dir [peek8 [sym _attack_dir]]
+    set fc [peek8 [sym _facing]]
+    if {($dir == 2 && $fc == 0) || ($dir == 1 && $fc == 1)} { keymatrixup 8 0x01; set ::fire 0; tap 4 0x04 }
+    after time 0.05 bot
+}
 proc start_game {} {
     if {[peek8 [sym _g_scene]] == 1} {
         if {$::frames eq ""} { foreach t $::at { after time $t window } }
+        if {[info exists ::env(PROF_SHOOT)]} { after time 0.05 bot }
         return
     }
     if {[debug read {S1990 regs} 6] == 0 && [peek8 [sym _g_scene]] == 0 && [peek16 [sym _g_tick]] > 60 && [peek16 [sym _g_tick]] < 3600} {
