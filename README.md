@@ -14,6 +14,8 @@ and from behind.
 
 **Repository:** <https://github.com/suzuki-black/CoasterHomeRunR>
 
+**Full gameplay video / 通しプレイ動画:** [YouTube](https://www.youtube.com/watch?v=nmIZD92eXK0)
+
 <p align="center">
   <img src="docs/media/stage1_loop.png" width="300" alt="Stage 1 — the park fence and a coaster loop down the slope">
   <img src="docs/media/stage4_lighthouse.png" width="300" alt="Stage 4 — the sea bridge and the lighthouse">
@@ -103,7 +105,7 @@ and from behind.
 - **Front and back.** Attacks come from ahead and from behind; a warning (`ENEMY BEHIND!` / `ENEMY AHEAD!`) blinks and a
   voice calls it out. Press B to turn around.
 - **Homing missiles.** Hold A and sweep the sight over enemies to lock up to four (beep-beep), then press B to fire one
-  at a time. You start each stage with 3 and can carry 5.
+  at a time. You start the game with 3 and can carry 5; clearing a stage tops you back up to 5.
 - **Route branches.** In stages 1, 3 and 5 the track splits; shoot the beast-man holding the L or R sign to choose the
   side (left has more first-aid kits, right is all enemies). Shoot neither and the car goes right.
 - **Battle laps.** Each stage has two or three stretches of track that circle back on themselves. While any enemy is left
@@ -127,7 +129,9 @@ and from behind.
 - **High scores and name entry.** Wait on the title screen to see the top five. Make the list and you enter three
   letters for your name, with its own tune.
 - **turboR internal PCM.** English voices — "Fire!", "Enemy ahead!", "Enemy behind!", "Warning!" and the last boss's
-  "You will go no further!" — played during the game.
+  "You will go no further!" — played during the game. The PCM also plays the crowd at the amusement park in the opening,
+  the clatter of the wheels on the rails at the start of each stage, at route branches and near the end, and the splash
+  of the raft on the lake in stage 2.
 - **Title screen in natural-image mode.** The title illustration is shown in SCREEN 11 (YJK + YAE), with the logo and
   text in palette colours so they do not bleed.
 
@@ -270,7 +274,7 @@ Pull requests are welcome for clearly-scoped fixes.
 - **Program / graphics:** Claude Code (Anthropic Claude)
 - **Music & sound effects:** Claude Code (Anthropic Claude) — original compositions, each written with a piece of classical
   music in mind as a model for its mood
-- **Voices:** synthesized with [Flite](http://www.festvox.org/flite/) (voices "cmu_us_slt" and, for the last boss, "cmu_us_rms"), Copyright (c) 1999-2007 Language Technologies Institute, Carnegie Mellon University
+- **Voices:** synthesized with [Flite](http://www.festvox.org/flite/) (voices "cmu_us_slt"; "cmu_us_rms" for the last boss; and "cmu_us_slt", "cmu_us_rms", "cmu_us_awb", "cmu_us_kal" and "cmu_us_kal16" mixed into the crowd in the opening), Copyright (c) 1999-2007 Language Technologies Institute, Carnegie Mellon University
 - **Title illustration:** Microsoft Copilot × Claude Code (Anthropic Claude) — a collaboration
 
 ### License
@@ -348,8 +352,8 @@ This game is fiction. The beast-men, the places and the events are imaginary.
   | 6 | トランポリンで 28m の崖を跳ね上がり、月を背に丘を越え、村の門へ 30m 一気に下る |
 - **前と後ろ。** 敵は前からも後ろからも来ます。警告（`ENEMY BEHIND!` / `ENEMY AHEAD!`）が点滅し、声でも知らせます。
   B で振り向きます。
-- **誘導弾。** A を押したまま照準で敵をなぞると最大 4 体までロックし（「ピピ」）、B で 1 発ずつ撃ちます。各面の始めに 3 発、
-  最大 5 発まで持てます。
+- **誘導弾。** A を押したまま照準で敵をなぞると最大 4 体までロックし（「ピピ」）、B で 1 発ずつ撃ちます。ゲームの始めに 3 発、
+  最大 5 発まで持てます。面をクリアすると 5 発まで補充されます。
 - **ルート分岐。** ステージ 1・3・5 では線路が分かれ、L か R の札を持った獣人を撃った側へ進みます（左は救急箱が多く、右は
   敵ばかり）。どちらも撃たなければ右へ進みます。
 - **周回する戦闘区間。** どの面にも、線路が輪になった区間が 2〜3 か所あります。敵が残っている間は同じ輪をもう一周し、
@@ -366,7 +370,8 @@ This game is fiction. The beast-men, the places and the events are imaginary.
   効果音は PSG で、落下・着地・トランポリンなどの音だけは MSX-MUSIC で鳴らします（被弾の音と聞き分けられるように）。
 - **ハイスコアとネームエントリー。** タイトルで待つと上位 5 位の表が出ます。5 位以内に入ると名前を 3 文字で入れられます（専用の曲付き）。
 - **turbo R 内蔵 PCM。** 英語の声（「Fire!」「Enemy ahead!」「Enemy behind!」「Warning!」、最後のボスの「You will go no
-  further!」）をゲーム中に鳴らします。
+  further!」）をゲーム中に鳴らします。OP の遊園地のガヤ、面の始め・分岐・面の終わりのレールの走行音
+  （ガタンゴトン）、2 面の筏が水をかき分ける音も内蔵 PCM で鳴らします。
 - **自然画のタイトル画面。** タイトルの絵を SCREEN 11（YJK + YAE）で出し、ロゴと文字はパレットの色で重ねてにじませません。
 
 ### 操作
@@ -499,7 +504,7 @@ docs/                 設計・開発ノート
 - **原案・ディレクション:** suzuki-black
 - **プログラム／グラフィック:** Claude Code（Anthropic Claude）
 - **音楽・効果音:** Claude Code（Anthropic Claude）― オリジナル。曲ごとにクラシック曲を雰囲気の手本にして書いたもの
-- **声:** [Flite](http://www.festvox.org/flite/)（声は cmu_us_slt。最後のボスは cmu_us_rms）で作成。Copyright (c) 1999-2007 Language Technologies Institute, Carnegie Mellon University
+- **声:** [Flite](http://www.festvox.org/flite/)（声は cmu_us_slt。最後のボスは cmu_us_rms。OP のガヤは cmu_us_slt・cmu_us_rms・cmu_us_awb・cmu_us_kal・cmu_us_kal16 を重ねたもの）で作成。Copyright (c) 1999-2007 Language Technologies Institute, Carnegie Mellon University
 - **タイトルイラスト:** Microsoft Copilot × Claude Code（Anthropic Claude）の合作
 
 ### ライセンス
