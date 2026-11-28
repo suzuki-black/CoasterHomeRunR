@@ -4,14 +4,15 @@
 #     [SHOW_STAGE=n SHOW_STOP_M=m SHOW_DEBUG=1](調べ用: n 面から始め、m で止め、0.25 秒ごとの様子をログへ) \
 #     openmsx -setting <設定のコピー> -machine My_FS-A1ST_512K -carta build/TrolleyHomeRun.rom -romtype ASCII8 -script record_show.tcl
 #
-# タイトル → オープニング(飛ばさない)→ 1〜6 面 → エンディング(飛ばさない)→ 名前入れ → ランキングまで、人が遊んだように見える
+# 電源を入れた MSX の起動画面 → タイトル → オープニング(飛ばさない)→ 1〜6 面 → エンディング(飛ばさない)→ 名前入れ → ランキングまで、人が遊んだように見える
 # 操作で通す。SHOW_REC=1 なら音を出したまま openMSX の record で AVI に撮り、ランキングの後のタイトルで止める。
 # SHOW_REC=0(既定)は録らずに音を消して速く回す試走(動きとログの確かめ用)。
 # 決まり(依頼書の 3 章):
 #   ・照準は書き換えで瞬間移動させず、毎フレーム(after frame)少しずつ動かす(遠くは速く、近くは遅く、少し行き過ぎて戻る)
 #   ・敵は出てから約 1 秒泳がせてから撃つ(近すぎれば先に撃つ)。近くまで来た敵弾は何より先に撃ち落とす
 #   ・警告(攻撃の来る向き)が出たら、少し見せてから振り向く(A を離して M)
-#   ・誘導弾: 各面で 1 回、敵が 3 体以上見えたら照準で掃いて 4 体までロックし、A を押したまま M で続けて撃つ。ボスにも 1 回撃つ
+#   ・誘導弾: 各面で 1 回、雑魚の波 3 体がそろったら照準で掃いて 3 体ロックし、A を押したまま M で続けて撃つ(残りが 4 発以上のとき)。
+#     あとは中ボス・ボスに撃つ
 #   ・分岐(1・3・5 面)は SHOW_ROUTE の側の看板の獣人に照準を合わせ、少し置いてから撃つ
 #   ・ボスは攻撃を見せてから攻める。最後のボスは台詞が終わるまで照準を動かさない
 #   ・耐久が減ったらログに出す(SHOW_GOD=1 なら 8 に戻す。既定は戻さない)。2 面の岩棚の弓兵は画面の外から矢を撃つので、
@@ -177,6 +178,7 @@ set ::boss_on 0
 set ::end_state 0
 set ::tgt -
 set ::nh 0
+set ::foe_max 0; set ::foe_now 0
 set ::dbg [expr {[info exists ::env(SHOW_DEBUG)] && $::env(SHOW_DEBUG) eq "1"}]
 set ::dbg_t 0
 set ::stop_m [expr {[info exists ::env(SHOW_STOP_M)] ? $::env(SHOW_STOP_M) : 0}]
@@ -199,6 +201,8 @@ proc play {} {
     set st [peek8 [sym _g_stage]]
     if {$st != $::stage} {
         set ::stage $st; set ::sweep_used 0; set ::sign_done 0; set ::sign_t 0; set ::bmode play
+        if {$st > 1} { log "  (前の面で同時に見えた雑魚は最大 $::foe_max 体)" }
+        set ::foe_max 0
         log "== STAGE $st"
     }
     set m [expr {[peek16 [sym _cam_s]] / 64.0}]
@@ -243,7 +247,11 @@ proc play {} {
         }
     } else { set ::warn_t 0 }
     if {$::bmode eq "sweep"} { sweep; return }
-    if {$::bmode eq "salvo"} { return }
+    if {$::bmode eq "salvo"} {
+        # 撃っている間も照準を相手に乗せたまま(次のロックがかかるように)
+        if {[info exists ::salvo_id] && $::salvo_id ne "" && [info exists ::obj($::salvo_id)]} { lassign [center [lrange $::obj($::salvo_id) 1 4]] cx cy; aim_step $cx $cy } else { aim_hold }
+        return
+    }
     choose $m
 }
 
@@ -276,6 +284,7 @@ proc choose {m} {
     set want [lindex $::route [expr {$::stage == 1 ? 0 : $::stage == 3 ? 1 : 2}]]
     set wt [expr {$want eq "L" ? 18 : 19}]
     set best ""; set bk 99999; set track ""; set tk 99999; set sign ""; set foes {}
+    set ::foe_now 0
     foreach id [array names ::obj] {
         lassign $::obj($id) t x0 y0 x1 y1 z
         set a [age $id $t]
@@ -288,7 +297,8 @@ proc choose {m} {
             if {[ready $id $t $z $a]} { set k [expr {$z - 100000}]; if {$k < $bk} { set bk $k; set best [list $id $t $r] } }
             continue
         }
-        if {![is $t $::T_BOSS] && ![is $t $::T_ITEM] && $a > 0.6} { lappend foes [list $id $r $x0] }
+        if {![is $t $::T_BOSS] && ![is $t $::T_ITEM] && $a > 0.2} { lappend foes [list $id $r $x0] }
+        if {![is $t $::T_BOSS] && ![is $t $::T_ITEM]} { incr ::foe_now }
         if {[ready $id $t $z $a]} {
             # 近い順。箱は少し後回し、画面の真ん中に近いほど先
             lassign [center $r] cx cy
@@ -301,10 +311,14 @@ proc choose {m} {
             if {$k < $tk} { set tk $k; set track [list $id $t $r] }
         }
     }
-    # 誘導弾: 各面 1 回、ボスのいない所で、敵が 3 体以上見えたら掃いてロックする(敵弾が迫っていないとき)
-    if {!$::sweep_used && !$::boss_on && [peek8 [sym _mis_left]] >= 3 && [llength $foes] >= 3 && ($best eq "" || ![is [lindex $best 1] $::T_SHOT])} {
-        set ::sweep_list [lrange [lsort -integer -index 2 $foes] 0 3]
-        set ::sweep_i 0; set ::sweep_t [now]; set ::sweep_in 0; set ::bmode sweep; set ::sweep_used 1
+    if {$::foe_now > $::foe_max} { set ::foe_max $::foe_now }
+    # 誘導弾: 各面 1 回、ボスのいない所で、雑魚の波 3 体がそろったら 3 体を掃いてロックする(敵弾が迫っていないとき)。
+    # 雑魚 1〜2 体に使うと見せ場にならず、残りの弾も中ボス・ボスに回らない(2026-11-28 作者の指摘)。雑魚は 3 体ずつの波で
+    # 出るので、同時に見えるのは最大 3 体(4 体はそろわない)。ボスの分(2 発)を残すため、残りが 4 発以上のときだけ
+    set ml [peek8 [sym _mis_left]]
+    if {!$::sweep_used && !$::boss_on && $ml >= 4 && [llength $foes] >= 3 && [apart [lrange $foes 0 2]] && ($best eq "" || ![is [lindex $best 1] $::T_SHOT])} {
+        set ::sweep_list [lrange [lsort -integer -index 2 $foes] 0 2]
+        set ::sweep_i 0; set ::sweep_t [now]; set ::sweep_in 0; set ::bmode sweep; set ::sweep_used 1; unset -nocomplain ::salvo_id
         log [format "誘導弾: %d 体を掃いてロック(%.1fm)" [llength $::sweep_list] $m]
         fire_key 0
         return
@@ -335,9 +349,10 @@ proc choose {m} {
         set ml [peek8 [sym _mis_left]]
         if {[is $t $::T_BOSS] && $in && [lsearch $::boss_mis $t] < 0 && $ml >= 1} {
             lappend ::boss_mis $t
+            set ::salvo_id $id
             set n [expr {$t == 17 ? $ml : min($ml, 2)}]   ;# 最後のボスには残り全部
             log "誘導弾: ボスに $n 発"
-            salvo $n
+            salvo $n 0.75
         }
         return
     }
@@ -352,9 +367,41 @@ proc choose {m} {
     }
 }
 
+# 照準を外しておく所: 敵の矩形に乗っていない、空のあたりの点
+proc free_spot {} {
+    foreach p {{128 16} {48 16} {208 16} {128 40} {24 40} {232 40}} {
+        lassign $p x y
+        set bx [expr {$x >> 2}]; set by [expr {$y >> 2}]; set hit 0
+        foreach id [array names ::rects] { foreach r $::rects($id) { lassign $r x0 y0 x1 y1; if {$bx >= $x0 && $bx < $x1 && $by >= $y0 && $by < $y1} { set hit 1 } } }
+        if {!$hit} { return $p }
+    }
+    return {128 16}
+}
+# 敵どうしが画面の上で重なっていないか(ゲームは照準の下のいちばん手前の敵だけをロックするので、重なった奥の敵にはロックがかからない)
+proc apart {l} {
+    for {set i 0} {$i < [llength $l]} {incr i} {
+        for {set j [expr {$i + 1}]} {$j < [llength $l]} {incr j} {
+            foreach ra $::rects([lindex $l $i 0]) {
+                lassign $ra a0 b0 a1 b1
+                foreach rb $::rects([lindex $l $j 0]) {
+                    lassign $rb c0 d0 c1 d1
+                    if {$a0 < $c1 && $c0 < $a1 && $b0 < $d1 && $d0 < $b1} { return 0 }
+                }
+            }
+        }
+    }
+    return 1
+}
 # 掃いてロック: 並べた敵の真ん中へ順に照準を寄せ、0.2 秒重ねたら次へ(1 体 2.5 秒で諦める)。済んだら撃つ
 proc sweep {} {
-    if {$::sweep_i >= [llength $::sweep_list]} { salvo [llength $::sweep_list]; return }
+    if {$::sweep_i >= [llength $::sweep_list]} {
+        # 撃つ前に照準を敵のいない所へ外す(A で出るふつうの弾が、ロックした敵を先に倒してロックが消えた)
+        if {![info exists ::sweep_off]} { set ::sweep_off [free_spot]; set ::sweep_off_t [now] }
+        lassign $::sweep_off fx fy
+        aim_step $fx $fy
+        if {[now] - $::sweep_off_t > 0.35} { unset ::sweep_off; set ::salvo_id ""; salvo [llength $::sweep_list] 0.3 }
+        return
+    }
     lassign [lindex $::sweep_list $::sweep_i] id r0 x
     if {[info exists ::obj($id)]} { set r [lrange $::obj($id) 1 4] } else { set r "" }
     if {$r eq "" || [now] - $::sweep_t > 2.5} { incr ::sweep_i; set ::sweep_t [now]; set ::sweep_in 0; return }
@@ -365,12 +412,19 @@ proc sweep {} {
         if {[now] - $::sweep_in > 0.2} { incr ::sweep_i; set ::sweep_t [now]; set ::sweep_in 0 }
     } else { set ::sweep_in 0 }
 }
-# A を押したまま M を n 回(0.25 秒おき)
-proc salvo {n} {
+# A を押したまま M を n 回(gap 秒おき)。撃てた数は弾の残りの減りで確かめてログに出す。
+# 1 体の敵には、飛んでいる誘導弾が当たるまで次のロックがかからないので、ボスには当たるのを待って(0.75 秒)次を撃つ
+proc salvo {n gap} {
     set ::bmode salvo
+    set ::salvo_ml [peek8 [sym _mis_left]]
     fire_key 1
-    for {set i 0} {$i < $n} {incr i} { after time [expr {0.15 + $i * 0.25}] [list tap 4 0x04 0.1] }
-    after time [expr {0.15 + $n * 0.25 + 0.1}] { set ::bmode play }
+    for {set i 0} {$i < $n} {incr i} { after time [expr {0.15 + $i * $gap}] [list tap 4 0x04 0.1] }
+    after time [expr {0.15 + $n * $gap + 0.1}] [list salvo_end $n]
+}
+proc salvo_end {n} {
+    set k [expr {$::salvo_ml - [peek8 [sym _mis_left]]}]
+    if {$k != $n} { log "  撃てたのは $k 発(残り [peek8 [sym _mis_left]])" }
+    set ::bmode play
 }
 
 # ---- エンディング: 流し終えて止まったら(縦スクロールが 6 秒変わらない)スペース、名前を 1 文字ずつ入れる ----
@@ -416,13 +470,11 @@ proc finish {} {
     set ::end_state 5
 }
 
-# ---- タイトル: エンジンが動き出したら録画を始め、4 秒見せてからスペース ----
+# ---- 録画は電源を入れたところ(MSX の起動画面)から。タイトルが出たら 4 秒見せてスペース ----
 proc start {} {
     if {[debug read {S1990 regs} 6] == 0 && [peek8 [sym _g_scene]] == 0 && [peek16 [sym _g_tick]] > 60 && [peek16 [sym _g_tick]] < 3600} {
-        set ::t0 [now]
-        if {$::rec} { record start $::env(SHOW_AVI) }
         if {[info exists ::env(SHOW_STAGE)]} { debug write memory [expr {[sym _g_cfg] + 2}] $::env(SHOW_STAGE) }   ;# (調べ用)始める面
-        log "== タイトル(録画の頭)"
+        log "== タイトル"
         after time 4.0 { tap 8 0x01 0.12; log "スペースで始める" }
         after time 4.5 frame
         return
@@ -430,4 +482,10 @@ proc start {} {
     after time 0.2 start
 }
 debug set_bp [sym _vdp_xfer] {} hits_scan
-after time 1.0 start
+# 録画は最初のフレームが出てから始める(読み込んだ直後は画面の描き手がまだ無く、record start が失敗してスクリプトが止まった)
+after frame {
+    set ::t0 [now]
+    if {$::rec} { record start $::env(SHOW_AVI) }
+    log "== 電源を入れる(録画の頭)"
+    after time 1.0 start
+}
